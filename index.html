@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>许昌学院地球科学馆 · 全景漫游</title>
+    <style>
+        /* ========== 全局样式 ========== */
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif; }
+
+        /* ----- 左侧场景目录面板 ----- */
+        #sceneDirectory {
+            position: fixed;
+            left: 0;
+            top: 0;
+            height: 100vh;
+            width: 280px;
+            background: rgba(10, 20, 30, 0.85);
+            backdrop-filter: blur(16px);
+            color: #e0e0e0;
+            z-index: 400;
+            box-shadow: 4px 0 20px rgba(0,0,0,0.5);
+            border-right: 1px solid rgba(51, 153, 255, 0.4);
+            transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.4, 1);
+            transform: translateX(0);
+            display: flex;
+            flex-direction: column;
+            pointer-events: auto;
+        }
+        #sceneDirectory.collapsed {
+            transform: translateX(-100%);
+        }
+        .directory-header {
+            padding: 20px 16px 10px;
+            border-bottom: 1px solid rgba(51, 153, 255, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .directory-header h3 {
+            margin: 0;
+            color: #3399ff;
+            font-weight: 600;
+            font-size: 18px;
+            letter-spacing: 2px;
+        }
+        .directory-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px 8px 20px 16px;
+            scrollbar-width: thin;
+        }
+        .directory-content::-webkit-scrollbar { width: 4px; }
+        .directory-content::-webkit-scrollbar-thumb { background: #3399ff; border-radius: 4px; }
+        
+        .dir-scene-item {
+            padding: 8px 12px;
+            margin: 2px 0;
+            color: #b0c4de;
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.15s;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            border-left: 3px solid transparent;
+        }
+        .dir-scene-item:hover {
+            background: rgba(51, 153, 255, 0.15);
+            color: #ffffff;
+            border-left-color: #3399ff;
+        }
+        .dir-scene-item.active {
+            background: rgba(51, 153, 255, 0.25);
+            color: #ffd966;
+            border-left-color: #ffaa00;
+            font-weight: 500;
+        }
+
+        #toggleDirectoryBtn {
+            position: fixed;
+            left: 280px;
+            top: 20px;
+            width: 36px;
+            height: 36px;
+            background: rgba(10, 20, 30, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid #3399ff;
+            color: white;
+            border-radius: 0 12px 12px 0;
+            font-size: 22px;
+            cursor: pointer;
+            z-index: 401;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s cubic-bezier(0.2, 0.9, 0.4, 1);
+            box-shadow: 2px 0 10px rgba(0,0,0,0.3);
+            pointer-events: auto;
+        }
+        #toggleDirectoryBtn.collapsed {
+            left: 0;
+            border-radius: 0 12px 12px 0;
+            transform: rotate(180deg);
+        }
+        #toggleDirectoryBtn:hover {
+            background: #0f6b8c;
+            border-color: #5cadff;
+        }
+
+        /* 原有 UI 位置微调 */
+        .ui-panel {
+            left: 300px;
+        }
+        #togglePanel {
+            left: 580px;
+        }
+
+        /* 右下角按钮容器：垂直排列，右对齐 */
+        .right-bottom-buttons {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 500;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 12px;
+            pointer-events: none;
+        }
+        .right-bottom-buttons button {
+            pointer-events: auto;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid #3399ff;
+            border-radius: 40px;
+            padding: 10px 22px;
+            color: white;
+            font-weight: bold;
+            font-size: 15px;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 0 15px rgba(51, 153, 255, 0.3);
+            min-width: 140px;
+            text-align: center;
+        }
+        .right-bottom-buttons button:hover {
+            background: #3399ff;
+            transform: scale(1.02);
+            box-shadow: 0 0 25px #3399ff;
+        }
+        .right-bottom-buttons button.active {
+            background: #ffaa66;
+            color: #1e2a2e;
+            border-color: #ffaa66;
+        }
+
+        /* 以下为原有样式，保持不变 */
+        .simple-arrow {
+            pointer-events: auto;
+            cursor: pointer;
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.1s ease;
+            filter: drop-shadow(0 0 6px rgba(0, 100, 255, 0.8));
+            animation: pulseScale 1.2s ease-in-out infinite;
+            width: auto;
+            text-align: center;
+        }
+        .simple-arrow:hover {
+            filter: drop-shadow(0 0 12px #0088ff);
+            transform: scale(1.05);
+        }
+        .triangle-icon {
+            width: 0;
+            height: 0;
+            border-left: 22px solid transparent;
+            border-right: 22px solid transparent;
+            border-bottom: 44px solid #3399ff;
+        }
+        @keyframes pulseScale {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.12); }
+            100% { transform: scale(1); }
+        }
+        .arrow-text {
+            margin: 8px 0 0 0;
+            font-size: 14px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 0 4px rgba(0,0,0,0.5);
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(8px);
+            padding: 4px 12px;
+            border-radius: 30px;
+            letter-spacing: 1px;
+            border: 1px solid rgba(51, 153, 255, 0.6);
+            white-space: nowrap;
+            display: inline-block;
+        }
+
+        .info-hotspot {
+            pointer-events: auto;
+            cursor: pointer;
+            background: linear-gradient(135deg, rgba(100, 40, 160, 0.85), rgba(60, 20, 110, 0.9));
+            backdrop-filter: blur(12px);
+            padding: 8px 18px;
+            border-radius: 40px;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            border: 1px solid rgba(180, 130, 255, 0.7);
+            box-shadow: 0 0 12px rgba(150, 0, 255, 0.4);
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .info-hotspot:hover {
+            transform: scale(1.05);
+            background: linear-gradient(135deg, rgba(130, 60, 200, 0.9), rgba(90, 30, 150, 0.95));
+            border-color: #c77dff;
+            box-shadow: 0 0 22px #b77eff;
+        }
+
+        .ui-panel {
+            position: absolute;
+            top: 20px;
+            left: 300px;
+            background: rgba(10, 20, 30, 0.8);
+            backdrop-filter: blur(12px);
+            color: white;
+            padding: 16px;
+            border-radius: 24px;
+            border: 1px solid rgba(0, 100, 255, 0.4);
+            z-index: 200;
+            font-size: 14px;
+            min-width: 260px;
+            pointer-events: auto;
+            font-weight: 500;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+            /* 默认隐藏 */
+            opacity: 0;
+            pointer-events: none;
+        }
+        .ui-panel button {
+            background: linear-gradient(135deg, #1a2a3a, #0f1a24);
+            border: none;
+            color: white;
+            border-radius: 40px;
+            padding: 6px 14px;
+            margin: 4px 5px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+            border: 1px solid rgba(0,100,255,0.4);
+        }
+        .ui-panel button:hover {
+            background: #0f6b8c;
+            transform: scale(1.02);
+            border-color: #3399ff;
+        }
+        .hotspot-list {
+            max-height: 220px;
+            overflow-y: auto;
+            margin-top: 12px;
+            border-top: 1px solid rgba(0,100,255,0.4);
+            padding-top: 10px;
+        }
+        .hotspot-item {
+            font-size: 12px;
+            margin: 6px 0;
+            padding: 6px 8px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            backdrop-filter: blur(4px);
+            border-left: 3px solid #3399ff;
+        }
+        .hotspot-item button {
+            background: rgba(30,30,40,0.9);
+            padding: 2px 10px;
+            font-size: 11px;
+            margin-left: 5px;
+            border-radius: 20px;
+        }
+        .info {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(10px);
+            padding: 8px 18px;
+            border-radius: 40px;
+            color: #3399ff;
+            font-size: 14px;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 200;
+            border: 1px solid #3399ff;
+        }
+        .status {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(12px);
+            padding: 8px 24px;
+            border-radius: 40px;
+            color: #ffdd66;
+            font-size: 15px;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 200;
+            white-space: nowrap;
+            border: 1px solid gold;
+        }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #1e2a2a; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #3399ff; border-radius: 10px; }
+
+        #hotspotContainer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 150;
+        }
+        .hotspot-element {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            pointer-events: auto;
+        }
+
+        /* 自定义模态框 - 增强支持图片/视频 */
+        .custom-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            font-family: 'Segoe UI', sans-serif;
+        }
+        .modal-content {
+            background: linear-gradient(145deg, #1e2a3a, #0f1a24);
+            border-radius: 32px;
+            max-width: 900px;
+            width: 85%;
+            max-height: 85vh;
+            padding: 24px 28px;
+            box-shadow: 0 25px 40px rgba(0,0,0,0.5);
+            border: 1px solid rgba(51, 153, 255, 0.5);
+            animation: fadeInUp 0.2s ease-out;
+            color: #eef4ff;
+            overflow-y: auto;
+        }
+        .modal-content h3 {
+            margin-top: 0;
+            color: #3399ff;
+            font-weight: 600;
+            border-left: 4px solid #3399ff;
+            padding-left: 16px;
+        }
+        .modal-body {
+            margin: 15px 0;
+            line-height: 1.6;
+        }
+        .modal-body p {
+            margin: 10px 0;
+        }
+        .modal-body img,
+        .modal-body video {
+            width: 100%;
+            height: auto;
+            border-radius: 12px;
+            margin: 10px 0;
+            display: block;
+            background: #000;
+        }
+        .modal-close {
+            background: #3399ff;
+            border: none;
+            color: white;
+            padding: 10px 28px;
+            border-radius: 40px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            display: block;
+            margin: 20px auto 0;
+            border: 1px solid #5cadff;
+        }
+        .modal-close:hover {
+            background: #5cadff;
+            transform: scale(1.02);
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .toggle-btn {
+            position: absolute;
+            z-index: 201;
+            background: rgba(10, 20, 30, 0.85);
+            border: 1px solid #3399ff;
+            color: white;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(8px);
+            transition: all 0.2s;
+        }
+        .toggle-btn:hover {
+            background: #0f6b8c;
+            transform: scale(1.1);
+        }
+        #togglePanel {
+            top: 20px;
+            left: 580px;
+        }
+        #toggleSceneBar {
+            display: none;
+        }
+
+        #minimap {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 360px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 12px;
+            backdrop-filter: blur(8px);
+            border: 1px solid #3399ff;
+            z-index: 300;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            line-height: 0;
+            pointer-events: auto;
+        }
+        #minimap:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 12px #3399ff;
+        }
+        #minimap img {
+            width: 100%;
+            height: auto;
+            display: block;
+            pointer-events: none;
+        }
+        #map-dot {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: red;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 5px red;
+            pointer-events: none;
+            z-index: 2;
+            display: block;
+        }
+        #map-fov {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            background: rgba(255, 255, 0, 0.4);
+            border-radius: 50%;
+            clip-path: polygon(50% 50%, 100% 0%, 100% 100%);
+            transform-origin: 50% 50%;
+            transform: translate(-50%, -50%) rotate(0deg);
+            pointer-events: none;
+            z-index: 1;
+            filter: blur(1px);
+        }
+        .map-modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+            align-items: center;
+            justify-content: center;
+        }
+        .map-modal .modal-map-content {
+            position: relative;
+            background: transparent;
+            max-width: 90%;
+            max-height: 90%;
+            text-align: center;
+            animation: zoomIn 0.3s ease-out;
+        }
+        .map-modal .modal-map-content img {
+            width: auto;
+            height: auto;
+            max-width: 100%;
+            max-height: 90vh;
+            border-radius: 16px;
+            border: 2px solid #3399ff;
+            box-shadow: 0 0 30px rgba(51,153,255,0.5);
+            cursor: pointer;
+        }
+        .modal-map-content { position: relative; }
+        #map-dot-modal {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: red;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 5px red;
+            pointer-events: none;
+            z-index: 2;
+            display: none;
+        }
+        #map-fov-modal {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            background: rgba(255, 255, 0, 0.4);
+            border-radius: 50%;
+            clip-path: polygon(50% 50%, 100% 0%, 100% 100%);
+            transform-origin: 50% 50%;
+            transform: translate(-50%, -50%) rotate(0deg);
+            pointer-events: none;
+            z-index: 1;
+            filter: blur(1px);
+            display: none;
+        }
+        .map-modal .close-map-modal {
+            position: absolute;
+            top: 20px;
+            right: 40px;
+            color: white;
+            font-size: 48px;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 2001;
+            transition: 0.2s;
+        }
+        .map-modal .close-map-modal:hover {
+            color: #3399ff;
+            transform: scale(1.2);
+        }
+        @keyframes zoomIn {
+            from { transform: scale(0.7); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        /* 简介模态框样式 */
+        .intro-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            font-family: 'Segoe UI', sans-serif;
+        }
+        .intro-modal-content {
+            background: linear-gradient(145deg, #1e2a3a, #0f1a24);
+            border-radius: 32px;
+            max-width: 600px;
+            width: 85%;
+            max-height: 80vh;
+            padding: 28px 32px;
+            box-shadow: 0 25px 40px rgba(0,0,0,0.5);
+            border: 1px solid rgba(51, 153, 255, 0.5);
+            animation: fadeInUp 0.2s ease-out;
+            color: #eef4ff;
+            overflow-y: auto;
+        }
+        .intro-modal-content h2 {
+            margin-top: 0;
+            color: #3399ff;
+            font-weight: 600;
+            border-left: 4px solid #3399ff;
+            padding-left: 16px;
+            font-size: 24px;
+        }
+        .intro-modal-content h3 {
+            color: #ffd966;
+            font-weight: 500;
+            margin: 20px 0 10px;
+        }
+        .intro-modal-content p {
+            line-height: 1.7;
+            font-size: 15px;
+            margin: 12px 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+            color: #d0d8e8;
+        }
+        .intro-modal-content strong {
+            color: #ffd966;
+        }
+        .intro-modal-close {
+            background: #3399ff;
+            border: none;
+            color: white;
+            padding: 10px 28px;
+            border-radius: 40px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            display: block;
+            margin: 30px auto 10px;
+            border: 1px solid #5cadff;
+        }
+        .intro-modal-close:hover {
+            background: #5cadff;
+            transform: scale(1.02);
+        }
+
+        .control-buttons {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- 左侧场景目录面板 -->
+    <div id="sceneDirectory">
+        <div class="directory-header">
+            <h3>🏛️ 展厅导览</h3>
+        </div>
+        <div class="directory-content" id="directoryList">
+            <!-- 由JS动态生成 -->
+        </div>
+    </div>
+    <button id="toggleDirectoryBtn" title="折叠/展开目录">◀</button>
+
+    <!-- 原有界面元素 -->
+    <button id="togglePanel" class="toggle-btn" title="显示/隐藏 热点管理器">📌</button>
+    <div class="ui-panel" id="hotspotPanel">
+        <div><strong>✨ 热点管理器 ✨</strong></div>
+        <button id="addInfoHotspot">📄 信息热点</button>
+        <button id="addSwitchHotspot">🔽 传送箭头热点</button>
+        <button id="saveHotspotsBtn" style="background: #1e6f5c;">💾 保存热点</button>
+        <button id="loadHotspotsBtn" style="background: #b8860b;">📂 加载热点</button>
+        <div class="hotspot-list" id="hotspotList">
+            <div style="color:#aaa; text-align:center;">✨ 暂无热点，点击上方添加 ✨</div>
+        </div>
+    </div>
+    <button id="toggleSceneBar" class="toggle-btn" title="隐藏/显示 场景栏" style="display: none;">🗂️</button>
+    <div class="info" id="sceneInfo">当前场景：加载中...</div>
+    <div id="statusMsg" class="status" style="display: none;"></div>
+    <div id="hotspotContainer"></div>
+
+    <div id="minimap">
+        <img id="map-image" src="images/map.png" alt="场馆平面图">
+        <div id="map-dot"></div>
+        <div id="map-fov"></div>
+    </div>
+    <div id="map-modal" class="map-modal">
+        <span class="close-map-modal">&times;</span>
+        <div class="modal-map-content">
+            <img id="modal-map-img" src="images/map.png" alt="场馆平面图">
+            <div id="map-dot-modal"></div>
+            <div id="map-fov-modal"></div>
+        </div>
+    </div>
+
+    <!-- 右下角按钮组：垂直排列，右对齐 -->
+    <div class="right-bottom-buttons">
+        <button id="audioGuideBtn" style="display: none;">🔇 语音导览</button>
+        <button id="introBtn">📖 展馆简介</button>
+        <button id="quickTourBtn">🗺️ 一键浏览场馆</button>
+        <button id="autoRoamBtn">🚶 自动漫游</button>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // ================= 照片列表（47个） =================
+        const imageList = [
+            '宇宙馆1.1.jpg', '宇宙馆2.jpg', '宇宙馆3.2.jpg', '宇宙馆6.jpg', '宇宙馆5.1.jpg', '宇宙馆4.jpg',
+            '地球的演变1.jpg', '地球的演变2.jpg', '地球的演变3.jpg', '地球的演变4.jpg', '地球的演变5.jpg',
+            '矿物与岩石1.jpg', '矿物与岩石2.jpg', '矿物与岩石3.jpg', '矿物与岩石5.jpg', '矿物与岩石6.jpg', '矿物与岩石7.jpg',
+            '奇石与文化1.jpg', '奇石与文化2.jpg', '奇石与文化3.jpg', '奇石与文化4.1.jpg', '奇石与文化5.jpg', '奇石与文化6.jpg',
+            '奇石与文化7.jpg', '奇石与文化8.jpg', '奇石与文化9.jpg', '奇石与文化10.jpg', '奇石与文化11.jpg', '奇石与文化11.1.jpg',
+            '奇石与文化12.jpg', '奇石与文化13.jpg', '奇石与文化14.jpg', '奇石与文化15.jpg', '奇石与文化16.jpg',
+            '地球与环境1.jpg', '地球与环境2.jpg', '地球与环境3.jpg', '地球与环境4.jpg', '地球与环境5.jpg',
+            '地球与环境6.jpg', '地球与环境7.jpg', '地球与环境8.jpg', '封面.jpg', '场馆门口.jpg'
+        ];
+        const sceneNames = imageList.map(p => p.replace('.jpg', ''));
+        const sceneCount = imageList.length;
+
+        // ================= 小地图坐标 =================
+        const userProvided = {
+            "0": { "left": "91.43%", "top": "69.30%" }, "1": { "left": "80.96%", "top": "65.03%" },
+            "2": { "left": "70.56%", "top": "69.72%" }, "3": { "left": "70.64%", "top": "22.60%" },
+            "4": { "left": "80.96%", "top": "21.75%" }, "5": { "left": "91.35%", "top": "22.60%" },
+            "6": { "left": "60.62%", "top": "22.81%" }, "7": { "left": "60.70%", "top": "35.61%" },
+            "8": { "left": "60.70%", "top": "47.76%" }, "9": { "left": "60.70%", "top": "61.83%" },
+            "10": { "left": "60.62%", "top": "74.20%" }, "11": { "left": "64.64%", "top": "78.89%" },
+            "12": { "left": "53.49%", "top": "74.84%" }, "13": { "left": "49.39%", "top": "75.05%" },
+            "14": { "left": "50%", "top": "50%" }, "15": { "left": "49.17%", "top": "25.16%" },
+            "16": { "left": "49.17%", "top": "18.76%" }, "17": { "left": "45.14%", "top": "24.52%" },
+            "18": { "left": "40.97%", "top": "25.37%" }, "19": { "left": "41.05%", "top": "49.89%" },
+            "20": { "left": "41.12%", "top": "76.97%" }, "21": { "left": "36.72%", "top": "77.40%" },
+            "22": { "left": "32.55%", "top": "77.19%" }, "23": { "left": "32.32%", "top": "50.11%" },
+            "24": { "left": "32.32%", "top": "25.80%" }, "25": { "left": "28.45%", "top": "24.95%" },
+            "26": { "left": "23.07%", "top": "11.30%" }, "27": { "left": "17.07%", "top": "23.88%" },
+            "28": { "left": "23.22%", "top": "25.37%" }, "29": { "left": "23.14%", "top": "50.53%" },
+            "30": { "left": "26.33%", "top": "79.96%" }, "31": { "left": "27.62%", "top": "64.82%" },
+            "32": { "left": "23.07%", "top": "73.35%" }, "33": { "left": "18.51%", "top": "79.10%" },
+            "34": { "left": "17.37%", "top": "67.80%" }, "35": { "left": "12.97%", "top": "49.89%" },
+            "36": { "left": "12.59%", "top": "21.96%" }, "37": { "left": "8.88%", "top": "20.68%" },
+            "38": { "left": "5.84%", "top": "21.54%" }, "39": { "left": "5.84%", "top": "51.17%" },
+            "40": { "left": "50%", "top": "50%" }, "41": { "left": "5.99%", "top": "76.12%" },
+            "42": { "left": "80.96%", "top": "93.18%" }, "43": { "left": "80.88%", "top": "85.29%" }
+        };
+        const sceneMapPositions = {};
+        for (let i = 0; i < sceneCount; i++) sceneMapPositions[i] = userProvided[i] || { left: '50%', top: '50%' };
+
+        // ================= 场景方向偏移 =================
+        const sceneAngleOffsets = [180,0,-180,-180,-180,-178,0,0,0,0,0,0,0,-175,87,178,180,92,0,0,-41,0,48,93,-180,0,0,0,12,9,0,0,6,0,0,80,178,0,136,0,0,-133,180,-171];
+
+        // --- Three.js 初始化 ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 0, 0.1);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        const geometry = new THREE.SphereGeometry(500, 128, 128);
+        const materialA = new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, opacity: 1 });
+        const sphereA = new THREE.Mesh(geometry, materialA);
+        scene.add(sphereA);
+        const materialB = new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, opacity: 0 });
+        const sphereB = new THREE.Mesh(geometry, materialB);
+        scene.add(sphereB);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableZoom = false;
+        controls.enablePan = false;
+        controls.rotateSpeed = -0.5;
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.03;
+        controls.target.set(0, 0, 0);
+        controls.update();
+
+        // 全局滚轮监听：仅当鼠标不在目录、简介模态框、信息热点模态框内时执行缩放
+        window.addEventListener('wheel', (e) => {
+            const dir = document.getElementById('sceneDirectory');
+            const introModal = document.querySelector('.intro-modal');
+            const customModal = document.querySelector('.custom-modal');
+            if ((dir && dir.contains(e.target)) || 
+                (introModal && introModal.contains(e.target)) ||
+                (customModal && customModal.contains(e.target))) {
+                return;
+            }
+            let newFov = camera.fov + (e.deltaY > 0 ? 5 : -5);
+            newFov = Math.min(Math.max(newFov, 30), 120);
+            if (newFov !== camera.fov) {
+                camera.fov = newFov;
+                camera.updateProjectionMatrix();
+            }
+            e.preventDefault();
+        }, { passive: false });
+
+        // 预加载纹理
+        const textures = [];
+        const loader = new THREE.TextureLoader();
+        let loadedCount = 0;
+        imageList.forEach((src, idx) => {
+            loader.load('images/' + src, (tex) => {
+                tex.wrapS = THREE.RepeatWrapping;
+                tex.repeat.x = -1;
+                tex.offset.x = 1;
+                tex.needsUpdate = true;
+                textures[idx] = tex;
+                loadedCount++;
+                if (loadedCount === sceneCount) {
+                    materialA.map = textures[0];
+                    materialA.needsUpdate = true;
+                    document.getElementById('sceneInfo').innerText = sceneNames[0];
+                    loadHotspotsFromLocalStorage();
+                    renderDirectory();
+                    updateMapPosition(0);
+                    updateMapDirection();
+                    
+                    // 调整地球科学馆初始视角：向右旋转90度（纹理偏移0.25）
+                    if (textures[42]) {
+                        textures[42].offset.x = 0.25;
+                    }
+                    
+                    crossfadeTo(42);
+                }
+            }, undefined, (err) => console.error(`加载失败 ${src}:`, err));
+        });
+
+        let currentIndex = 0;
+        let isTransitioning = false;
+        const transitionDuration = 1500;
+        const originalFov = camera.fov;
+
+        // ========== 带放大效果的场景切换 ==========
+        let isZooming = false;
+        const zoomFovDelta = -25;
+        function zoomAndSwitch(targetIndex) {
+            if (isTransitioning || isZooming || targetIndex === currentIndex) return;
+            if (!textures[targetIndex]) return;
+            if (autoRoamActive) stopAutoRoam();
+            isZooming = true;
+            controls.enabled = false;
+            const startFov = camera.fov;
+            const targetFov = Math.max(30, startFov + zoomFovDelta);
+            const duration = 500;
+            const startTime = performance.now();
+            function zoomStep(now) {
+                const elapsed = now - startTime;
+                const t = Math.min(elapsed / duration, 1);
+                const ease = 1 - (1 - t) * (1 - t);
+                camera.fov = startFov + (targetFov - startFov) * ease;
+                camera.updateProjectionMatrix();
+                if (t < 1) requestAnimationFrame(zoomStep);
+                else {
+                    isZooming = false;
+                    performCrossfade(targetIndex, () => {
+                        camera.fov = originalFov;
+                        camera.updateProjectionMatrix();
+                        controls.enabled = true;
+                    });
+                }
+            }
+            requestAnimationFrame(zoomStep);
+        }
+
+        function performCrossfade(newIndex, onComplete) {
+            if (isTransitioning || !textures[newIndex] || newIndex === currentIndex) {
+                if (onComplete) onComplete();
+                return;
+            }
+            isTransitioning = true;
+            materialB.map = textures[newIndex];
+            materialB.needsUpdate = true;
+            materialA.opacity = 1;
+            materialB.opacity = 0;
+            const start = performance.now();
+            function step(now) {
+                let t = Math.min(1, (now - start) / transitionDuration);
+                const ease = 1 - Math.pow(1 - t, 2);
+                materialA.opacity = 1 - ease;
+                materialB.opacity = ease;
+                if (t < 1) requestAnimationFrame(step);
+                else {
+                    materialA.map = textures[newIndex];
+                    materialA.needsUpdate = true;
+                    materialA.opacity = 1;
+                    materialB.map = null;
+                    materialB.opacity = 0;
+                    currentIndex = newIndex;
+                    document.getElementById('sceneInfo').innerText = sceneNames[currentIndex];
+                    isTransitioning = false;
+                    switchSceneHotspots(currentIndex);
+                    updateMapPosition(currentIndex);
+                    updateMapDirection();
+                    updateModalPositionAndDirection();
+                    highlightDirectoryItem(currentIndex);
+                    
+                    updateAudioGuideButtonVisibility();
+                    if (isAudioPlaying) playSceneAudio(currentIndex);
+                    
+                    if (onComplete) onComplete();
+                }
+            }
+            requestAnimationFrame(step);
+        }
+
+        function crossfadeTo(newIndex) {
+            performCrossfade(newIndex, null);
+        }
+
+        // 左侧目录生成（地球科学馆置顶，场馆门口第二位）
+        function renderDirectory() {
+            const container = document.getElementById('directoryList');
+            const displayItems = [];
+            displayItems.push({ index: 42, name: '地球科学馆' });
+            displayItems.push({ index: 43, name: '场馆门口' });
+            for (let i = 0; i < sceneCount; i++) {
+                if (i === 42 || i === 43) continue;
+                displayItems.push({ index: i, name: sceneNames[i] });
+            }
+            
+            let html = '';
+            displayItems.forEach(item => {
+                html += `<div class="dir-scene-item" data-index="${item.index}">${item.name}</div>`;
+            });
+            container.innerHTML = html;
+            
+            container.querySelectorAll('.dir-scene-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    const idx = parseInt(item.dataset.index);
+                    if (!isTransitioning && !isZooming && idx !== currentIndex) {
+                        zoomAndSwitch(idx);
+                    }
+                });
+            });
+            highlightDirectoryItem(currentIndex);
+        }
+
+        function highlightDirectoryItem(index) {
+            document.querySelectorAll('.dir-scene-item').forEach(item => {
+                const idx = parseInt(item.dataset.index);
+                if (idx === index) item.classList.add('active');
+                else item.classList.remove('active');
+            });
+        }
+
+        const dirPanel = document.getElementById('sceneDirectory');
+        const toggleDirBtn = document.getElementById('toggleDirectoryBtn');
+        toggleDirBtn.addEventListener('click', () => {
+            dirPanel.classList.toggle('collapsed');
+            toggleDirBtn.classList.toggle('collapsed');
+        });
+
+        document.getElementById('directoryList').addEventListener('wheel', (e) => {
+            e.stopPropagation();
+        }, { passive: true });
+
+        // ---------- 热点系统（增强：支持图片和视频） ----------
+        let hotspots = Array(sceneCount).fill().map(() => []);
+        let nextId = 1;
+        let placingMode = null;
+        const statusDiv = document.getElementById('statusMsg');
+        const hotspotContainer = document.getElementById('hotspotContainer');
+
+        function createHotspotElement(position, type, labelText, detailData) {
+            const div = document.createElement('div');
+            div.className = `hotspot-element ${type === 'info' ? 'info-hotspot' : 'simple-arrow'}`;
+            if (type === 'info') {
+                const shortLabel = labelText.length > 16 ? labelText.substring(0, 13) + '…' : labelText;
+                div.innerHTML = `📖 ${shortLabel}`;
+                div.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    const modal = document.createElement('div');
+                    modal.className = 'custom-modal';
+                    modal.innerHTML = `
+                        <div class="modal-content">
+                            <h3>✨ 展品介绍 ✨</h3>
+                            <div class="modal-body">${detailData}</div>
+                            <button class="modal-close">确 定</button>
+                        </div>
+                    `;
+                    document.body.appendChild(modal);
+                    
+                    const video = modal.querySelector('video');
+                    if (video) {
+                        video.muted = true;
+                        video.play().catch(() => {});
+                    }
+                    
+                    modal.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+                    modal.querySelector('.modal-close').onclick = () => modal.remove();
+                    modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+                });
+            } else {
+                div.innerHTML = `<div class="triangle-icon"></div><div class="arrow-text">${labelText}</div>`;
+                div.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    zoomAndSwitch(detailData);
+                });
+            }
+            hotspotContainer.appendChild(div);
+            return div;
+        }
+
+        function addHotspotAtPosition(position, action, labelText, detailData) {
+            const id = nextId++;
+            const element = createHotspotElement(position, action, labelText, detailData);
+            const comment = action === 'info' ? labelText : `前往${sceneNames[detailData]}`;
+            hotspots[currentIndex].push({
+                id, position: position.clone(), comment, action, target: detailData, labelText, element
+            });
+            updateHotspotUI();
+            if (placingMode) stopPlacing();
+        }
+
+        function getIntersectPointWithSphere(event) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            const mouse = new THREE.Vector2();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObject(sphereA);
+            if (intersects.length > 0) return intersects[0].point.clone();
+            return null;
+        }
+
+        function startPlacing(type, event) {
+            if (isTransitioning) { alert("场景切换中，请稍后添加热点"); return; }
+            placingMode = type;
+            statusDiv.style.display = 'block';
+            statusDiv.innerText = `✨ ${type === 'info' ? '信息热点' : '传送箭头热点'} 放置模式 ✨\n点击全景画面中的位置`;
+            if (event) event.stopPropagation();
+        }
+
+        function stopPlacing() { placingMode = null; statusDiv.style.display = 'none'; }
+
+        async function onCanvasClick(event) {
+            if (!placingMode) return;
+            if (event.target.closest('.ui-panel, .info, .hotspot-element, .toggle-btn, #minimap, .map-modal, .right-bottom-buttons, #sceneDirectory, #toggleDirectoryBtn')) return;
+            const point = getIntersectPointWithSphere(event);
+            if (!point) { alert('请点击全景画面球体表面区域'); return; }
+            if (placingMode === 'info') {
+                const labelText = prompt('📌 请输入热点外部显示的文字（简短）:', '精彩展品');
+                if (!labelText?.trim()) { if (labelText !== null) alert('文字不能为空'); stopPlacing(); return; }
+                const detailText = prompt('📖 请输入详细介绍文字（支持HTML，可嵌入图片/视频）:', '这里填写详细说明...');
+                if (!detailText?.trim()) { if (detailText !== null) alert('介绍文字不能为空'); stopPlacing(); return; }
+                addHotspotAtPosition(point, 'info', labelText.trim(), detailText.trim());
+                stopPlacing();
+            } else if (placingMode === 'switch') {
+                const sceneId = prompt(`🌀 请选择要传送到的场景编号 (0~${sceneCount-1})\n场景名称见左侧导览`, '0');
+                if (sceneId === null) { stopPlacing(); return; }
+                const idx = parseInt(sceneId);
+                if (isNaN(idx) || idx < 0 || idx >= sceneCount) { alert(`请输入 0~${sceneCount-1} 之间的数字`); stopPlacing(); return; }
+                const arrowText = prompt('🔽 请输入箭头下方显示的文字（例如“进入宇宙馆”）:', `前往${sceneNames[idx]}`);
+                if (!arrowText?.trim()) { if (arrowText !== null) alert('文字不能为空'); stopPlacing(); return; }
+                addHotspotAtPosition(point, 'switch', arrowText.trim(), idx);
+                stopPlacing();
+            }
+        }
+
+        window.addEventListener('click', (event) => {
+            if (isTransitioning) return;
+            if (placingMode) { onCanvasClick(event); return; }
+        });
+
+        document.getElementById('addInfoHotspot').addEventListener('click', (e) => startPlacing('info', e));
+        document.getElementById('addSwitchHotspot').addEventListener('click', (e) => startPlacing('switch', e));
+        document.getElementById('saveHotspotsBtn').addEventListener('click', () => {
+            const saveData = hotspots.map(sceneHotspots => sceneHotspots.map(hs => ({
+                id: hs.id, position: { x: hs.position.x, y: hs.position.y, z: hs.position.z },
+                action: hs.action, target: hs.target, labelText: hs.labelText, comment: hs.comment
+            })));
+            localStorage.setItem('panorama_hotspots_manual', JSON.stringify(saveData));
+            alert('✨ 热点已保存至本地！✨');
+        });
+
+        // ================= 预设默认热点数据 =================
+        const DEFAULT_HOTSPOTS = [[{"id":4,"position":{"x":42.862999436755395,"y":-190.17806146537393,"z":-460.3600165786005},"comment":"前往宇宙馆2","action":"switch","target":1,"labelText":"前进"},{"id":7,"position":{"x":481.73785846825723,"y":-124.63700665138653,"z":-48.40590974628081},"comment":"前往宇宙馆4","action":"switch","target":5,"labelText":"前进"},{"id":62,"position":{"x":-392.8460288564666,"y":-184.0222012884184,"z":-248.28060511919455},"comment":"前往场馆门口","action":"switch","target":43,"labelText":"前往场馆门口"},{"id":63,"position":{"x":329.6180955674398,"y":1.4875306451548465,"z":-375.76630348483917},"comment":"全息投影","action":"info","target":"<iframe src=\"//player.bilibili.com/player.html?isOutside=true&aid=116447183375073&bvid=BV1M4opBpEFg&cid=37716361704&p=1\" scrolling=\"no\" border=\"0\" frameborder=\"no\" framespacing=\"0\" allowfullscreen=\"true\" width=\"100%\" height=\"450\"></iframe>","labelText":"全息投影"}],[{"id":5,"position":{"x":-20.234185442263815,"y":-208.25437947845,"z":454.0277117384369},"comment":"前往宇宙馆1.1","action":"switch","target":0,"labelText":"前进"},{"id":6,"position":{"x":-81.60364852516014,"y":-256.4505980911642,"z":-421.3371423735185},"comment":"前往宇宙馆3.2","action":"switch","target":2,"labelText":"前进"}],[{"id":66,"position":{"x":481.86645158459714,"y":-128.10219545780168,"z":-34.887742525143565},"comment":"前往宇宙馆6","action":"switch","target":3,"labelText":"前往"}],[{"id":10,"position":{"x":-486.734722562236,"y":-112.58431243501433,"z":16.126738313125543},"comment":"前往宇宙馆3.2","action":"switch","target":2,"labelText":"前往"},{"id":11,"position":{"x":-1.7169901544315715,"y":-137.59301688169776,"z":-480.6172761515539},"comment":"前往地球的演变1","action":"switch","target":6,"labelText":"前往地球演变馆"},{"id":60,"position":{"x":1.2373943528757145,"y":-111.33552540727472,"z":487.3968088855105},"comment":"前往宇宙馆4","action":"switch","target":5,"labelText":"前往"},{"id":67,"position":{"x":491.08534556459733,"y":-93.75813388610219,"z":-0.5044536893885652},"comment":"载人航天发射塔","action":"info","target":"<img src=\"images/载人航天发射塔.jpg\" style=\"max-width:100%; border-radius:12px;\">载人航天发射塔本展品为 1:330 比例仿真模型，是我国载人航天火箭发射的核心地面设施，承担火箭总装、检测、发射全流程保障任务，见证中国载人航天每一次飞天征程。","labelText":"载人航天发射塔"}],[{"id":9,"position":{"x":1.5217350484758472,"y":-192.90662498893636,"z":-461.2315838944923},"comment":"前往宇宙馆6","action":"switch","target":3,"labelText":"前进"}],[{"id":8,"position":{"x":-5.02045537739467,"y":-206.43323884333032,"z":-455.2353471112345},"comment":"前往宇宙馆5.1","action":"switch","target":4,"labelText":"前进"},{"id":61,"position":{"x":-488.19778651551115,"y":-106.15511151033989,"z":15.158247404212943},"comment":"前往宇宙馆1.1","action":"switch","target":0,"labelText":"前往"},{"id":68,"position":{"x":477.7896877989336,"y":-141.34868386819684,"z":-39.839464538402055},"comment":"天宫空间站","action":"info","target":"<img src=\"images/天宫空间站.jpg\" style=\"max-width:100%; border-radius:12px;\">天宫空间站本展品为 1:80 比例模型，是我国自主建造的首个长期在轨载人空间站，在轨开展空间科学实验、航天员驻留、深空探测技术验证等多项航天任务。","labelText":"天宫空间站"}],[{"id":13,"position":{"x":452.6983383031442,"y":-209.66537240157908,"z":-30.853482280901584},"comment":"前往地球的演变3","action":"switch","target":8,"labelText":"前往"},{"id":59,"position":{"x":-14.657364811212217,"y":-217.39460877240373,"z":-449.8694500586859},"comment":"前往宇宙馆6","action":"switch","target":3,"labelText":"前往宇宙馆"}],[],[{"id":14,"position":{"x":446.08562885341985,"y":-225.5568931481138,"z":-5.570934834825205},"comment":"前往矿物与岩石1","action":"switch","target":11,"labelText":"前往矿物与岩石馆"},{"id":58,"position":{"x":-472.6682612187682,"y":-162.51705515437132,"z":5.829050781268608},"comment":"前往地球的演变1","action":"switch","target":6,"labelText":"前往"},{"id":64,"position":{"x":-306.02618135290504,"y":-141.70904333921067,"z":369.03082297690685},"comment":"中华震旦角石","action":"info","target":"<img src=\"images/鱿鱼化石.jpg\" style=\"max-width:100%; border-radius:12px;\">奥陶纪 中华震旦角石 Sinoceras距今 4.5 亿年远古海洋头足类生物，为现代鹦鹉螺、鱿鱼的远古近亲。笔直锥状外壳内部分隔气室，是奥陶纪地层标志性标准化石。","labelText":"中华震旦角石"},{"id":65,"position":{"x":300.85805786121773,"y":-168.02077932544668,"z":-362.2036448034221},"comment":"三叠纪龙鱼化石","action":"info","target":"<img src=\"images/龙鱼化石.jpg\" style=\"max-width:100%; border-radius:12px;\">三叠纪 龙鱼 Saurichthys这件化石来自距今约 2.4 亿年的三叠纪时期，是远古原始硬骨鱼类的代表性物种。它身体流线修长，吻部尖锐细长，四肢演化成适合远洋游动的鳍肢，脊柱结构完整清晰。作为三叠纪早期鱼类演化的关键化石，为研究史前水生脊椎动物演化、远古海洋生态系统提供了珍贵实物证据。","labelText":"三叠纪龙鱼化石"}],[],[],[{"id":15,"position":{"x":-18.714929709839264,"y":-133.30355824552217,"z":481.4425371450525},"comment":"前往矿物与岩石3","action":"switch","target":13,"labelText":"前往"},{"id":57,"position":{"x":-461.73388524366635,"y":-130.93151674988502,"z":140.1180827765669},"comment":"前往地球的演变3","action":"switch","target":8,"labelText":"前往地球演变"}],[{"id":56,"position":{"x":31.085336622423533,"y":-282.5565885383944,"z":-411.1642716899689},"comment":"前往矿物与岩石1","action":"switch","target":11,"labelText":"前往"}],[{"id":16,"position":{"x":436.5283690447005,"y":-243.03011762579754,"z":-16.168475272074836},"comment":"前往矿物与岩石5","action":"switch","target":14,"labelText":"前往"},{"id":54,"position":{"x":-177.9311107592976,"y":-254.91120808800008,"z":391.4605484261271},"comment":"前往矿物与岩石2","action":"switch","target":12,"labelText":"观看"},{"id":55,"position":{"x":-25.05035824547302,"y":-144.59948015436862,"z":477.93560665019396},"comment":"前往矿物与岩石1","action":"switch","target":11,"labelText":"前往"}],[{"id":17,"position":{"x":-21.716319367816364,"y":-179.95479931146585,"z":465.9603795609279},"comment":"前往矿物与岩石6","action":"switch","target":15,"labelText":"前往"},{"id":69,"position":{"x":444.4397079403827,"y":228.91945270850917,"z":1.5505692982751653},"comment":"紫水晶","action":"info","target":"<img src=\"images/紫水晶.jpg\" style=\"max-width:100%; border-radius:12px;\">紫水晶 Amethyst属于石英家族的紫色宝石矿物，因微量铁锰元素致色。晶簇状集合体形成天然晶洞，是自然界极具代表性的珍贵硅酸盐矿物。","labelText":"紫水晶"}],[{"id":18,"position":{"x":477.9279024083745,"y":-145.91892788543043,"z":12.067326204882129},"comment":"前往矿物与岩石7","action":"switch","target":16,"labelText":"观看"},{"id":20,"position":{"x":-32.21215233057979,"y":-166.58046665133787,"z":-470.1757513972437},"comment":"前往奇石与文化3","action":"switch","target":19,"labelText":"前往奇石与文化馆"},{"id":52,"position":{"x":-417.2955633305925,"y":-173.24423761870062,"z":-213.75861650170026},"comment":"前往矿物与岩石5","action":"switch","target":14,"labelText":"观看"},{"id":53,"position":{"x":-488.42687617380267,"y":-104.31090709513605,"z":-21.73016903820756},"comment":"前往矿物与岩石3","action":"switch","target":13,"labelText":"前往"}],[{"id":70,"position":{"x":264.87771031340566,"y":-397.4581915412745,"z":-147.57666584331727},"comment":"视频显微镜","action":"info","target":"这台高清体视显微镜，用来放大观察岩石、矿石标本。能把肉眼看不清的矿物晶体、岩石内部细微结构，放大到高清画面，看清石头里的矿物纹路、晶体质地。","labelText":"视频显微镜"},{"id":71,"position":{"x":402.8028781591569,"y":-166.24246091620688,"z":245.0072072999603},"comment":"显示屏","action":"info","target":"用于显微画面实时展示。同步传输显微镜的放大成像，以大屏高清画面呈现标本微观样貌，方便科普观赏与讲解展示。","labelText":"显示屏"}],[],[],[{"id":21,"position":{"x":467.71277416669096,"y":-172.52542962124002,"z":36.27349573953046},"comment":"前往奇石与文化4.1","action":"switch","target":20,"labelText":"前往"},{"id":51,"position":{"x":-216.71741278724312,"y":-168.41689067773635,"z":-417.81362508643525},"comment":"前往矿物与岩石6","action":"switch","target":15,"labelText":"前往矿物与岩石馆"}],[{"id":23,"position":{"x":-357.4115969674214,"y":-135.95712509254122,"z":322.04905111132103},"comment":"前往奇石与文化6","action":"switch","target":22,"labelText":"前往"},{"id":24,"position":{"x":-159.57331425134677,"y":-232.1716628593974,"z":412.8942934272272},"comment":"前往奇石与文化5","action":"switch","target":21,"labelText":"观看"},{"id":50,"position":{"x":-344.69726330777,"y":-148.6691493955413,"z":-330.021368083934},"comment":"前往奇石与文化3","action":"switch","target":19,"labelText":"前往"}],[],[{"id":25,"position":{"x":-162.57724275959723,"y":-200.4651275009846,"z":428.0635329012264},"comment":"前往奇石与文化7","action":"switch","target":23,"labelText":"观看"},{"id":26,"position":{"x":-367.77093023539294,"y":-118.15118846525644,"z":317.1945113522957},"comment":"前往奇石与文化8","action":"switch","target":24,"labelText":"前往"},{"id":48,"position":{"x":-334.65419675302064,"y":-132.9793473839585,"z":-346.6836372673003},"comment":"前往奇石与文化4.1","action":"switch","target":20,"labelText":"前往"},{"id":49,"position":{"x":-171.8762286209976,"y":-200.2450076222552,"z":-424.57761697216057},"comment":"前往奇石与文化5","action":"switch","target":21,"labelText":"观看"}],[],[{"id":46,"position":{"x":-17.7929440597428,"y":-137.20921155106814,"z":-480.3339437766842},"comment":"前往奇石与文化11.1","action":"switch","target":28,"labelText":"前往"},{"id":47,"position":{"x":-483.65955889813563,"y":-125.85773838458168,"z":8.346320712802415},"comment":"前往奇石与文化6","action":"switch","target":22,"labelText":"前往"}],[],[],[],[{"id":27,"position":{"x":-462.29563364555406,"y":-171.70864694541697,"z":-81.46787604076086},"comment":"前往奇石与文化10","action":"switch","target":26,"labelText":"观看"},{"id":28,"position":{"x":55.31002290022042,"y":-184.35647638102503,"z":461.29184800291625},"comment":"前往奇石与文化11","action":"switch","target":27,"labelText":"观看"},{"id":29,"position":{"x":469.7229145845413,"y":-170.64338475006144,"z":-9.447668066001924},"comment":"前往奇石与文化12","action":"switch","target":29,"labelText":"前往"}],[{"id":30,"position":{"x":455.60269967859034,"y":-205.49818843012207,"z":-7.502437521701924},"comment":"前往奇石与文化15","action":"switch","target":32,"labelText":"观看"},{"id":31,"position":{"x":355.7085426336416,"y":-225.8038396448822,"z":-269.0667046260851},"comment":"前往奇石与文化13","action":"switch","target":30,"labelText":"观看"},{"id":32,"position":{"x":-122.4256077527801,"y":-254.29720845168393,"z":-412.6346045229882},"comment":"前往奇石与文化14","action":"switch","target":31,"labelText":"观看"},{"id":33,"position":{"x":361.6535631433094,"y":-212.36103433340838,"z":272.0907623123425},"comment":"前往奇石与文化16","action":"switch","target":33,"labelText":"观看"},{"id":34,"position":{"x":4.236165475498968,"y":-142.12517487918916,"z":479.2411280740196},"comment":"前往地球与环境2","action":"switch","target":35,"labelText":"前往地球与环境馆"},{"id":45,"position":{"x":-455.2799271566013,"y":-196.9837231544293,"z":61.48830847940553},"comment":"前往奇石与文化11.1","action":"switch","target":28,"labelText":"前往"}],[],[],[],[],[],[{"id":35,"position":{"x":-48.76905564334203,"y":-186.41240061635517,"z":461.27043009961875},"comment":"前往地球与环境3","action":"switch","target":36,"labelText":"前往"},{"id":44,"position":{"x":-479.25356064851326,"y":-122.7899256599044,"z":-72.11681860660806},"comment":"前往奇石与文化12","action":"switch","target":29,"labelText":"前往奇石与文化馆"}],[{"id":36,"position":{"x":41.7008229515981,"y":-247.36478686888393,"z":-432.4830738027017},"comment":"前往地球与环境5","action":"switch","target":38,"labelText":"前往"},{"id":43,"position":{"x":-465.5860716987507,"y":-181.65710246867334,"z":9.232723695056224},"comment":"前往地球与环境2","action":"switch","target":35,"labelText":"前往"}],[],[{"id":37,"position":{"x":-292.27030812268765,"y":-176.03070562561865,"z":-365.3183997815375},"comment":"前往地球与环境6","action":"switch","target":39,"labelText":"前往"},{"id":42,"position":{"x":-278.07599451621815,"y":-211.01335166911957,"z":357.76541633520804},"comment":"前往地球与环境3","action":"switch","target":36,"labelText":"前往"}],[{"id":39,"position":{"x":435.9810865543495,"y":-230.87864746258688,"z":-80.51675031637043},"comment":"前往地球与环境8","action":"switch","target":41,"labelText":"前往"},{"id":41,"position":{"x":-461.4464529080758,"y":-177.23910624606577,"z":-74.34090764569011},"comment":"前往地球与环境5","action":"switch","target":38,"labelText":"前往"}],[],[{"id":40,"position":{"x":238.40354402174478,"y":-231.05924762178876,"z":-373.66085045592837},"comment":"前往地球与环境6","action":"switch","target":39,"labelText":"前往"}],
+        // 这是索引42的数据，已替换为用户提供的新内容
+        [{"id":72,"position":{"x":55.29480209033215,"y":12.694477060224804,"z":-496.64962538935816},"action":"switch","comment":"前往场馆门口","target":43,"labelText":"前往场馆门口"}],
+        [{"id":2,"position":{"x":310.46867223602214,"y":-171.249455858921,"z":352.34451654695505},"comment":"前往宇宙馆1.1","action":"switch","target":0,"labelText":"前往宇宙馆"},{"id":3,"position":{"x":261.3304188258187,"y":-177.68680534478312,"z":-387.38463227683286},"comment":"前往宇宙馆3.2","action":"switch","target":2,"labelText":"前往宇宙馆"}]];
+
+        function loadHotspotsFromLocalStorage() {
+            const saved = localStorage.getItem('panorama_hotspots_manual');
+            let dataToLoad = saved;
+            
+            if (!saved) {
+                console.log('未找到本地热点，加载预设默认热点...');
+                localStorage.setItem('panorama_hotspots_manual', JSON.stringify(DEFAULT_HOTSPOTS));
+                dataToLoad = JSON.stringify(DEFAULT_HOTSPOTS);
+            }
+            
+            if (!dataToLoad) return;
+            
+            try {
+                const savedData = JSON.parse(dataToLoad);
+                if (savedData.length !== sceneCount) return;
+                for (let i = 0; i < hotspots.length; i++) {
+                    hotspots[i].forEach(hs => { if (hs.element) hs.element.remove(); });
+                }
+                hotspots = Array(sceneCount).fill().map(() => []);
+                savedData.forEach((sceneHotspots, sceneIdx) => {
+                    sceneHotspots.forEach(hsData => {
+                        const pos = new THREE.Vector3(hsData.position.x, hsData.position.y, hsData.position.z);
+                        let element;
+                        if (hsData.action === 'info') element = createHotspotElement(pos, 'info', hsData.labelText, hsData.target);
+                        else if (hsData.action === 'switch') element = createHotspotElement(pos, 'switch', hsData.labelText, hsData.target);
+                        else return;
+                        hotspots[sceneIdx].push({
+                            id: hsData.id, position: pos, comment: hsData.comment, action: hsData.action,
+                            target: hsData.target, labelText: hsData.labelText, element
+                        });
+                    });
+                });
+                nextId = Math.max(...savedData.flat().map(h => h.id), 0) + 1;
+                updateHotspotUI();
+                switchSceneHotspots(currentIndex);
+                console.log('🌟 热点加载成功！');
+            } catch(e) { console.error('加载失败', e); alert('加载失败，数据可能损坏'); }
+        }
+        document.getElementById('loadHotspotsBtn').addEventListener('click', loadHotspotsFromLocalStorage);
+
+        function deleteHotspot(sceneIdx, hotspotIdx) {
+            const hs = hotspots[sceneIdx][hotspotIdx];
+            if (hs.element) hs.element.remove();
+            hotspots[sceneIdx].splice(hotspotIdx, 1);
+            updateHotspotUI();
+        }
+
+        function editHotspot(sceneIdx, hotspotIdx) {
+            const hs = hotspots[sceneIdx][hotspotIdx];
+            if (hs.action === 'info') {
+                const newLabel = prompt('编辑外部显示文字:', hs.labelText);
+                if (newLabel !== null && newLabel.trim() !== '') {
+                    const newDetail = prompt('编辑详细介绍（支持HTML）:', hs.target);
+                    if (newDetail !== null && newDetail.trim() !== '') {
+                        const newElement = createHotspotElement(hs.position, 'info', newLabel.trim(), newDetail.trim());
+                        hs.element.remove(); hs.element = newElement;
+                        hs.labelText = newLabel.trim(); hs.target = newDetail.trim(); hs.comment = newLabel.trim();
+                        updateHotspotUI();
+                    } else if (newDetail !== null) alert('详细介绍不能为空');
+                } else if (newLabel !== null) alert('外部文字不能为空');
+            } else if (hs.action === 'switch') {
+                const newLabel = prompt('编辑箭头下方文字:', hs.labelText);
+                if (newLabel !== null && newLabel.trim() !== '') {
+                    const newScene = prompt(`编辑目标场景 (0~${sceneCount-1})\n${sceneNames.map((n,i)=>`${i}:${n}`).join('\n')}`, hs.target);
+                    if (newScene !== null) {
+                        const idx = parseInt(newScene);
+                        if (idx >= 0 && idx < sceneCount) {
+                            const newElement = createHotspotElement(hs.position, 'switch', newLabel.trim(), idx);
+                            hs.element.remove(); hs.element = newElement;
+                            hs.labelText = newLabel.trim(); hs.target = idx; hs.comment = `前往${sceneNames[idx]}`;
+                            updateHotspotUI();
+                        } else alert(`无效场景编号 (0~${sceneCount-1})`);
+                    }
+                } else if (newLabel !== null) alert('文字不能为空');
+            }
+        }
+
+        function updateHotspotUI() {
+            const container = document.getElementById('hotspotList');
+            const hsList = hotspots[currentIndex];
+            if (hsList.length === 0) {
+                container.innerHTML = '<div style="color:#aaa; text-align:center;">✨ 暂无热点，点击上方添加 ✨</div>';
+                return;
+            }
+            let html = '';
+            hsList.forEach((hs, idx) => {
+                const typeIcon = hs.action === 'info' ? '📄' : '🔽';
+                const displayText = hs.comment.length > 18 ? hs.comment.substring(0,15)+'…' : hs.comment;
+                html += `<div class="hotspot-item"><span title="位置: ${hs.position.x.toFixed(1)}, ${hs.position.y.toFixed(1)}, ${hs.position.z.toFixed(1)}">${typeIcon} ${displayText}</span><div><button class="locate-hotspot" data-idx="${idx}" style="background:#2c7a6e;">🔍 定位</button><button class="edit-hotspot" data-idx="${idx}">✏️ 编辑</button><button class="del-hotspot" data-idx="${idx}">🗑️ 删</button></div></div>`;
+            });
+            container.innerHTML = html;
+            container.querySelectorAll('.locate-hotspot').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const idx = parseInt(btn.dataset.idx);
+                    const hs = hsList[idx];
+                    const direction = hs.position.clone().normalize();
+                    const targetQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), direction);
+                    camera.quaternion.copy(targetQuat);
+                    controls.target.set(0, 0, 0);
+                    controls.update();
+                });
+            });
+            container.querySelectorAll('.edit-hotspot').forEach(btn => {
+                btn.addEventListener('click', (e) => { e.stopPropagation(); editHotspot(currentIndex, parseInt(btn.dataset.idx)); });
+            });
+            container.querySelectorAll('.del-hotspot').forEach(btn => {
+                btn.addEventListener('click', (e) => { e.stopPropagation(); if (confirm('删除此热点？')) deleteHotspot(currentIndex, parseInt(btn.dataset.idx)); });
+            });
+        }
+
+        function switchSceneHotspots(newIndex) {
+            for (let i = 0; i < hotspots.length; i++) hotspots[i].forEach(hs => { if (hs.element) hs.element.style.display = 'none'; });
+            hotspots[newIndex].forEach(hs => { if (hs.element) hs.element.style.display = 'block'; });
+            updateHotspotUI();
+        }
+
+        function updateHotspotsPositions() {
+            const width = window.innerWidth, height = window.innerHeight;
+            const currentHotspots = hotspots[currentIndex];
+            for (let hs of currentHotspots) {
+                if (!hs.element) continue;
+                const vector = hs.position.clone().project(camera);
+                if (vector.z > 1) hs.element.style.display = 'none';
+                else {
+                    const x = (vector.x * 0.5 + 0.5) * width, y = (-(vector.y * 0.5 - 0.5)) * height;
+                    hs.element.style.display = 'block';
+                    hs.element.style.left = x + 'px';
+                    hs.element.style.top = y + 'px';
+                }
+            }
+        }
+
+        // 小地图相关
+        const mapDot = document.getElementById('map-dot'), mapFov = document.getElementById('map-fov');
+        const modalDot = document.getElementById('map-dot-modal'), modalFov = document.getElementById('map-fov-modal');
+        function updateMapPosition(sceneIndex) {
+            const pos = sceneMapPositions[sceneIndex];
+            if (pos) {
+                mapDot.style.left = pos.left; mapDot.style.top = pos.top; mapDot.style.display = 'block';
+                mapFov.style.left = pos.left; mapFov.style.top = pos.top; mapFov.style.display = 'block';
+            } else { mapDot.style.display = 'none'; mapFov.style.display = 'none'; }
+            updateModalPositionAndDirection();
+        }
+        function updateMapDirection() {
+            let azimuth = controls.getAzimuthalAngle();
+            let angle = azimuth * 180 / Math.PI;
+            angle = (360 - angle) % 360;
+            const offset = sceneAngleOffsets[currentIndex] || 0;
+            angle = (angle + offset) % 360;
+            mapFov.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
+            if (modalFov) modalFov.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
+        }
+        function updateModalPositionAndDirection() {
+            if (!modalDot || !modalFov) return;
+            const pos = sceneMapPositions[currentIndex];
+            if (pos) {
+                modalDot.style.left = pos.left; modalDot.style.top = pos.top; modalDot.style.display = 'block';
+                modalFov.style.left = pos.left; modalFov.style.top = pos.top; modalFov.style.display = 'block';
+                let azimuth = controls.getAzimuthalAngle(), angle = azimuth * 180 / Math.PI;
+                angle = (360 - angle) % 360;
+                const offset = sceneAngleOffsets[currentIndex] || 0;
+                angle = (angle + offset) % 360;
+                modalFov.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
+            } else { modalDot.style.display = 'none'; modalFov.style.display = 'none'; }
+        }
+        controls.addEventListener('change', updateMapDirection);
+
+        const minimap = document.getElementById('minimap'), modal = document.getElementById('map-modal'), modalImg = document.getElementById('modal-map-img'), closeModal = document.querySelector('.close-map-modal');
+        const HIT_RADIUS = 0.05;
+        function findSceneIndexByClick(x, y) {
+            let minDist = HIT_RADIUS, target = -1;
+            for (let i = 0; i < sceneCount; i++) {
+                const pos = sceneMapPositions[i]; if (!pos) continue;
+                const left = parseFloat(pos.left) / 100, top = parseFloat(pos.top) / 100;
+                const dx = x - left, dy = y - top, dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist < minDist) { minDist = dist; target = i; }
+            }
+            return target;
+        }
+        minimap.addEventListener('click', (event) => {
+            const rect = minimap.getBoundingClientRect();
+            const clickX = (event.clientX - rect.left) / rect.width, clickY = (event.clientY - rect.top) / rect.height;
+            const targetIdx = findSceneIndexByClick(clickX, clickY);
+            if (targetIdx !== -1 && targetIdx !== currentIndex) crossfadeTo(targetIdx);
+            else { updateModalPositionAndDirection(); modal.style.display = 'flex'; }
+        });
+        modalImg.addEventListener('click', (event) => {
+            const rect = modalImg.getBoundingClientRect();
+            const clickX = (event.clientX - rect.left) / rect.width, clickY = (event.clientY - rect.top) / rect.height;
+            const targetIdx = findSceneIndexByClick(clickX, clickY);
+            if (targetIdx !== -1 && targetIdx !== currentIndex) { crossfadeTo(targetIdx); modal.style.display = 'none'; }
+        });
+        closeModal.addEventListener('click', () => modal.style.display = 'none');
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+
+        // UI 切换（热点面板 - 默认隐藏）
+        const panel = document.getElementById('hotspotPanel');
+        let panelVisible = false;
+        document.getElementById('togglePanel').onclick = () => {
+            panelVisible = !panelVisible;
+            panel.style.opacity = panelVisible ? '1' : '0';
+            panel.style.pointerEvents = panelVisible ? 'auto' : 'none';
+        };
+
+        // 自动漫游
+        let autoRoamActive = false, autoRoamAnimId = null;
+        const autoRoamBtn = document.getElementById('autoRoamBtn'), ROAM_SPEED = -0.002;
+        function startAutoRoam() {
+            if (autoRoamActive) return;
+            autoRoamActive = true; autoRoamBtn.classList.add('active'); autoRoamBtn.textContent = '⏸️ 停止漫游';
+            controls.enabled = false;
+            const yawQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ROAM_SPEED);
+            function roamStep() {
+                if (!autoRoamActive) return;
+                camera.quaternion.premultiply(yawQuat);
+                controls.target.set(0, 0, 0);
+                updateMapDirection();
+                autoRoamAnimId = requestAnimationFrame(roamStep);
+            }
+            autoRoamAnimId = requestAnimationFrame(roamStep);
+        }
+        function stopAutoRoam() {
+            if (!autoRoamActive) return;
+            autoRoamActive = false; autoRoamBtn.classList.remove('active'); autoRoamBtn.textContent = '🚶 自动漫游';
+            if (autoRoamAnimId) { cancelAnimationFrame(autoRoamAnimId); autoRoamAnimId = null; }
+            controls.enabled = true; controls.target.set(0, 0, 0); controls.update();
+        }
+        autoRoamBtn.addEventListener('click', () => autoRoamActive ? stopAutoRoam() : startAutoRoam());
+
+        // ========== 展馆简介模态框 ==========
+        const introBtn = document.getElementById('introBtn');
+        introBtn.addEventListener('click', () => {
+            const modal = document.createElement('div');
+            modal.className = 'intro-modal';
+            modal.innerHTML = `
+                <div class="intro-modal-content">
+                    <h2>🏛️ 许昌学院地球科学馆</h2>
+                    <p>许昌学院地球科学馆始建于 2015 年，坐落于许昌学院理综楼三楼，是集教学、科研、科普于一体的综合性展馆，2019 年获批为河南省科普教育基地。场馆由许昌学院地理与空间信息学院（原城市与环境学院）与许昌市奇石协会合作共建，总面积 460 平方米。</p>
+                    <p>展馆以 <strong>“时空维度”</strong> 为主线，通过五大主题展厅，系统展现地球 46 亿年演化史诗、地质奥秘与人文之美：</p>
+                    <h3>一、宇宙与地球展厅</h3>
+                    <p>以沉浸式展陈勾勒宇宙起源、太阳系形成与地球诞生的壮阔历程，结合现代航天科技成果，呈现人类探索宇宙的发展脉络。</p>
+                    <h3>二、地球的演变展厅</h3>
+                    <p>内设 “时光隧道”，穿越太古代至新生代的地质年轮，通过化石、地层标本，直观呈现生命演化、海陆变迁与地质运动的历史。</p>
+                    <h3>三、矿物与岩石展厅</h3>
+                    <p>收藏岩浆岩、沉积岩、变质岩三大岩类及水晶、方解石等数百种矿物标本，揭示地球物质组成、矿物结晶与岩石成因的科学奥秘。</p>
+                    <h3>四、奇石与文化展厅</h3>
+                    <p>馆藏灵璧石、黄蜡石、硅化木、国画石等珍品，融合自然美学与东方赏石文化，展现 “石不能言最可人” 的人文意境。</p>
+                    <h3>五、地球与环境展厅</h3>
+                    <p>聚焦地质灾害、生态保护与可持续发展，通过模型与案例，传播生态文明理念，呼吁人与自然和谐共生。</p>
+                    <h3>场馆价值</h3>
+                    <p><strong>教学科研：</strong>服务地理科学、测绘工程等专业实践教学，支撑地质、环境领域科研攻关。</p>
+                    <p><strong>科普教育：</strong>面向公众免费开放，年均接待师生、市民及研学团队数千人次，是豫中地区重要的地学科普阵地。</p>
+                    <p><strong>校地合作：</strong>作为校地共建典范，推动地质文化传播，助力提升全民科学素养。</p>
+                    <h3>参观信息</h3>
+                    <p><strong>地址：</strong>许昌学院理综楼三楼</p>
+                    <p><strong>开放时间：</strong>每周六、周日<br>夏季（5.1-9.30）：9:00-11:00，15:00-17:30<br>冬季（10.1 - 次年 4.30）：9:00-11:00，14:30-17:00</p>
+                    <button class="intro-modal-close">确 定</button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            const closeBtn = modal.querySelector('.intro-modal-close');
+            closeBtn.onclick = () => modal.remove();
+            modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+            
+            modal.addEventListener('wheel', (e) => {
+                e.stopPropagation();
+            }, { passive: false });
+        });
+
+        // ========== 一键浏览场馆：播放B站介绍视频 ==========
+        const quickTourBtn = document.getElementById('quickTourBtn');
+        quickTourBtn.addEventListener('click', () => {
+            const modal = document.createElement('div');
+            modal.className = 'custom-modal';
+            modal.innerHTML = `
+                <div class="modal-content" style="max-width: 900px; padding: 20px;">
+                    <h3 style="margin-top: 0;">🎬 地球科学馆全景导览</h3>
+                    <div class="modal-body" style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden;">
+                        <iframe src="//player.bilibili.com/player.html?isOutside=true&aid=116446680124207&bvid=BV1AEoWBmE34&cid=37711840265&p=1" 
+                            scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true"
+                            style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 12px;">
+                        </iframe>
+                    </div>
+                    <button class="modal-close" style="margin-top: 20px;">关 闭</button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            
+            modal.querySelector('.modal-close').onclick = () => modal.remove();
+            modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+            
+            modal.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+        });
+
+        // ========== 语音导览功能 ==========
+        const audioGuideBtn = document.getElementById('audioGuideBtn');
+        let audioElement = null;
+        let isAudioPlaying = false;
+
+        function getAudioSrcForScene(index) {
+            if (index >= 0 && index <= 5) return 'audio/宇宙馆播报.mp3';
+            if (index >= 6 && index <= 10) return 'audio/宇宙演变馆.mp3';
+            if (index >= 11 && index <= 16) return 'audio/矿物与岩石馆.mp3';
+            if (index >= 17 && index <= 33) return 'audio/奇石与文化馆.mp3';
+            if (index >= 34 && index <= 41) return 'audio/地球与环境馆.mp3';
+            return null;
+        }
+
+        function updateAudioGuideButtonVisibility() {
+            const src = getAudioSrcForScene(currentIndex);
+            audioGuideBtn.style.display = src ? 'block' : 'none';
+            if (!src && isAudioPlaying) pauseAudio();
+        }
+
+        function playSceneAudio(sceneIndex) {
+            const src = getAudioSrcForScene(sceneIndex);
+            if (!src) {
+                if (isAudioPlaying) pauseAudio();
+                audioGuideBtn.style.display = 'none';
+                return;
+            }
+            audioGuideBtn.style.display = 'block';
+            if (audioElement) {
+                audioElement.pause();
+                audioElement = null;
+            }
+            audioElement = new Audio(src);
+            audioElement.loop = false;
+            audioElement.play().then(() => {
+                isAudioPlaying = true;
+                audioGuideBtn.textContent = '🔊 暂停导览';
+            }).catch(err => {
+                console.warn('音频播放失败:', err);
+                alert('语音导览加载失败，请检查音频文件是否存在');
+                isAudioPlaying = false;
+                audioGuideBtn.textContent = '🔇 语音导览';
+            });
+            audioElement.addEventListener('ended', () => {
+                isAudioPlaying = false;
+                audioGuideBtn.textContent = '🔇 语音导览';
+                audioElement = null;
+            });
+        }
+
+        function pauseAudio() {
+            if (audioElement) {
+                audioElement.pause();
+                isAudioPlaying = false;
+                audioGuideBtn.textContent = '🔇 语音导览';
+            }
+        }
+
+        function resumeAudio() {
+            if (audioElement) {
+                audioElement.play().then(() => {
+                    isAudioPlaying = true;
+                    audioGuideBtn.textContent = '🔊 暂停导览';
+                }).catch(err => console.warn('恢复播放失败:', err));
+            } else {
+                playSceneAudio(currentIndex);
+            }
+        }
+
+        audioGuideBtn.addEventListener('click', () => {
+            if (isAudioPlaying) pauseAudio();
+            else audioElement ? resumeAudio() : playSceneAudio(currentIndex);
+        });
+
+        setTimeout(updateAudioGuideButtonVisibility, 1000);
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (!autoRoamActive && controls.enabled) controls.update();
+            renderer.render(scene, camera);
+            updateHotspotsPositions();
+        }
+        animate();
+
+        const ambientLight = new THREE.AmbientLight(0x404060); scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.6); dirLight.position.set(1, 2, 1); scene.add(dirLight);
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            updateHotspotsPositions();
+        });
+
+        setTimeout(() => { if (textures[0]) switchSceneHotspots(0); }, 500);
+        console.log('系统已启动，地球科学馆初始视角已向右旋转90度（纹理偏移0.25）。');
+    </script>
+</body>
+</html>
